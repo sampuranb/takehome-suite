@@ -1,0 +1,10 @@
+{
+  "name": "multi-rate-pricing-calculator-acceptance",
+  "private": true,
+  "scripts": {
+    "test:e2e": "playwright test tests/pricing-lifecycle.spec.ts --workers=1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1"
+  }
+}

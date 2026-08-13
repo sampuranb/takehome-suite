@@ -1,0 +1,28 @@
+name: Validate deployment
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configuration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell scripts
+        run: bash -n scripts/setup.sh scripts/verify.sh
+      - name: Validate local Compose model
+        run: docker compose --env-file .env.example -f compose.yaml config --quiet
+      - name: Validate HTTPS overlay
+        run: >-
+          docker compose --env-file .env.example
+          -f compose.yaml -f compose.proxy.yaml
+          --profile proxy config --quiet
+      - name: Build shared authentication service
+        run: docker compose --env-file .env.example -f compose.yaml build auth

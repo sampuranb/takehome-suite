@@ -1,0 +1,40 @@
+{% extends "pricing/base.html" %}
+{% load partials %}
+
+{% block content %}{% partial report-content %}{% endblock %}
+
+{% partialdef report-content inline %}
+  <section class="report-page" aria-labelledby="report-heading">
+    <div class="section-heading page-heading-row">
+      <div>
+        <p class="eyebrow">Finalized snapshots</p>
+        <h1 id="report-heading">Summary report</h1>
+        <p class="section-copy">Totals include only your finalized documents by inclusive issue date.</p>
+      </div>
+      <span class="status-badge status-finalized">Finalized only</span>
+    </div>
+
+    <form method="get" action="{% url 'report' %}" hx-get="{% url 'report' %}" hx-target="#main-content" hx-push-url="true" class="editor-card report-filter">
+      <div class="filter-intro"><span class="panel-index">Date range</span><p>Use inclusive issue dates.</p></div>
+      <div class="form-grid">
+        {% for field in form %}
+          <div class="form-field{% if field.errors %} has-error{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <button type="submit">Run report <span aria-hidden="true">→</span></button>
+    </form>
+
+    {% if summary %}
+      <dl class="totals-grid report-metrics" aria-label="Report totals">
+        <div><span class="metric-index">01</span><dt>Finalized documents</dt><dd>{{ summary.document_count }}</dd></div>
+        <div class="metric-primary"><span class="metric-index">02</span><dt>Grand total</dt><dd>{{ summary.grand_total_display }}</dd></div>
+        <div><span class="metric-index">03</span><dt>Total tax</dt><dd>{{ summary.total_tax_display }}</dd></div>
+        <div><span class="metric-index">04</span><dt>Total discount</dt><dd>{{ summary.total_discount_display }}</dd></div>
+      </dl>
+      {% if summary.document_count == 0 %}<p class="status-line">No finalized documents fall in this range.</p>{% endif %}
+    {% endif %}
+  </section>
+{% endpartialdef %}

@@ -1,0 +1,47 @@
+[project]
+name = "multi-rate-pricing-calculator"
+version = "0.1.0"
+description = "Full-stack Django take-home application for multi-rate pricing documents."
+requires-python = ">=3.10,<3.15"
+dependencies = [
+    "Django~=5.2.17",
+    "dj-database-url~=3.1.2",
+    "django-htmx~=1.29.0",
+    "django-ninja~=1.6.2",
+    "django-template-partials~=25.3",
+    "gunicorn~=26.0.0",
+    "httpx~=0.28.1",
+    "psycopg[binary]~=3.3.4",
+    "uvicorn~=0.52.1",
+    "uvicorn-worker~=0.4.0",
+    "whitenoise[brotli]~=6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest~=9.1.1",
+    "pytest-django~=4.14.0",
+    "ruff==0.16.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+addopts = [
+    "--strict-config",
+    "--strict-markers",
+]
+python_files = ["test_*.py", "*_test.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings.py" = ["E501"]
+"tests/**/*.py" = ["S101", "S105", "S106"]

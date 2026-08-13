@@ -1,0 +1,17 @@
+.DS_Store
+.env
+.env.*
+.pytest_cache/
+.ruff_cache/
+.venv/
+__pycache__/
+*.py[cod]
+
+node_modules/
+test-results/
+playwright-report/
+staticfiles/
+
+IMPLEMENTATION_PLAN.md
+IMPLEMENTATION_PROTOCOL.md
+design-system/

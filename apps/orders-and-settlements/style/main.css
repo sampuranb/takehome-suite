@@ -1,0 +1,1421 @@
+@charset "UTF-8";
+
+/* ==========================================================================
+ * Orders and Settlements — stylesheet
+ *
+ * Written for this application rather than adapted from a framework. Pico CSS,
+ * which this file replaced, was a good way to get a usable page out of Feature
+ * 1; it is the wrong thing to ship, because a classless framework decides the
+ * density, the palette and the type for you, and every one of those decisions
+ * belongs to the product. This is a ledger: a small number of people read it
+ * all day, and what they read is numbers.
+ *
+ * Three rules follow from that and account for most of what is below.
+ *
+ * 1. Rules, not shadows. Separation is done with 1px lines, because a ledger is
+ *    a ruled document. There is no box-shadow in this file except the one that
+ *    marks an overdue row down its leading edge.
+ * 2. Figures are typeset, not just printed. Every amount is set in IBM Plex
+ *    Mono with tabular, lining figures and right-aligned, so the digits of two
+ *    totals sit above one another and a wrong order of magnitude is visible
+ *    without reading the number.
+ * 3. Density is the feature. Table rows are 36px, cards are padded 12–16px, and
+ *    the page fits more rows than it does whitespace. Touch targets are the one
+ *    thing allowed to break the density, and only on a coarse pointer — see the
+ *    `@media (pointer: coarse)` block at the end.
+ *
+ * On not looking machine-made. The palette is a warm paper neutral, not the
+ * cool default grey that generated interfaces arrive in; the accent is a deep
+ * ink teal rather than the indigo-to-violet gradient that has become their
+ * house style; there is no hero, no row of three feature cards, no decorative
+ * iconography and no scroll-triggered motion. The type is IBM Plex, chosen for
+ * its true tabular figures and served from this origin. Anything below that
+ * looks like a deliberate choice is one, and the comment next to it says what
+ * the choice was for.
+ *
+ * Fonts: IBM Plex Sans and IBM Plex Mono, Copyright 2017 IBM Corp, licensed
+ * under the SIL Open Font License 1.1 — the full text ships alongside them at
+ * /fonts/OFL.txt. They are vendored in `assets/fonts/` for the same reason Pico
+ * was vendored before them: the application has no third-party request path and
+ * does not depend on a network it does not control.
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * Fonts
+ *
+ * One variable file covers every sans weight the interface uses (400/500/600),
+ * which is 40 KB for the whole range instead of three static cuts. Plex Mono
+ * has no variable release, so its two weights are two files of 10 KB each.
+ *
+ * `font-display: swap`: an operations tool that shows nothing for three seconds
+ * while a font loads is worse than one that reflows once.
+ * -------------------------------------------------------------------------- */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-latin-var.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+}
+
+/* --------------------------------------------------------------------------
+ * Tokens
+ *
+ * Every colour in this file comes from here, and every one is defined twice:
+ * once for light, once inside the `prefers-color-scheme: dark` block below.
+ * Nothing further down names a hex value, so the two schemes cannot drift apart
+ * — which is the failure mode where a border is visible in light mode and
+ * invisible in dark.
+ *
+ * The neutrals are warm, hue around 40°, rather than the blue-grey default.
+ * That is the single most visible decision in the file: it is what makes the
+ * page read as paper instead of as a dashboard template.
+ * -------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light dark;
+
+  /* Type */
+  --font-sans: "IBM Plex Sans", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;      /* 12px — counts, footnotes, column headers */
+  --text-sm: 0.8125rem;    /* 13px — table cells, controls, small print */
+  --text-base: 0.9375rem;  /* 15px — body */
+  --text-md: 1.0625rem;    /* 17px — section headings */
+  --text-lg: 1.375rem;     /* 22px — page headings */
+  /* 18px on a phone, 24px from about 640px up. The only fluid size in the
+   * file, and it earns it: two summary cells side by side on a 375px screen
+   * leave about 14 monospace characters of room, and "$22,971.00" at 24px does
+   * not fit in them. */
+  --text-figure: clamp(1.125rem, 3.6vw, 1.5rem);
+
+  /* Spacing: a 4px rhythm. No length in this file is off it. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Geometry. Small radii on purpose: a 12px corner reads as a consumer app,
+   * and this is a document. */
+  --radius-sm: 3px;
+  --radius: 4px;
+  --border: 1px;
+  --container: 68rem;
+  --row-height: 36px;
+
+  /* Surfaces */
+  --paper: #f6f4ef;          /* the page */
+  --surface: #ffffff;        /* tables, cards, inputs */
+  --surface-sunken: #efebe3; /* column headers, table feet, inert strips */
+  --surface-hover: #f2efe8;
+
+  /* Lines */
+  --rule: #ddd7cc;           /* ordinary separation */
+  --rule-strong: #c2baa9;    /* outlines, input borders, sums */
+
+  /* Ink */
+  --ink: #221f1a;
+  --ink-muted: #6b6559;
+
+  /* Accent: a deep ink teal. Deliberately not the blue-violet that generated
+   * interfaces default to, and dark enough to carry white text at 9.3:1. */
+  --accent: #0e4f52;
+  --accent-hover: #0a3b3e;
+  --accent-contrast: #ffffff;
+  --accent-wash: #e4eeed;    /* the accent at reading-background strength */
+
+  /* Status tones. Each is a text/background/rule triple, so a badge is an
+   * object with an edge rather than a coloured smear. Tone is never the only
+   * signal: every badge carries its label, and the dot in front of it is
+   * redundant for anyone who reads shapes faster than words. */
+  --tone-ok-text: #1d5334;
+  --tone-ok-background: #e2edde;
+  --tone-ok-rule: #bcd3b4;
+
+  --tone-warn-text: #6a4a05;
+  --tone-warn-background: #f6e9cc;
+  --tone-warn-rule: #ddc384;
+
+  --tone-bad-text: #8b2420;
+  --tone-bad-background: #f7e1dd;
+  --tone-bad-rule: #e0b2aa;
+
+  --tone-neutral-text: #4e483c;
+  --tone-neutral-background: #eae5db;
+  --tone-neutral-rule: #d0c9ba;
+
+  /* A filled destructive button. Separate from the tone triple above, which is
+   * text-on-tint: using --tone-bad-text as a *background* puts white on a pale
+   * pink in dark mode and cannot be read. This pair is fixed across both
+   * schemes because a solid red reads as destructive in either. */
+  --danger: #a02b22;
+  --danger-hover: #86211a;
+  --danger-contrast: #ffffff;
+
+  --focus: #0e4f52;
+
+  /* Motion. One duration, used by everything, inside the 150–300ms band that
+   * reads as responsive rather than as animation. */
+  --transition: 160ms cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+/* The document sets only <meta name="color-scheme">, so the browser preference
+ * is the single source of truth. There is no theme switcher; if one is added it
+ * must set data-theme and these overrides must follow it.
+ *
+ * The dark scheme is warm too — near-black with a brown cast rather than the
+ * navy-tinted charcoal that comes free with every default palette. The accent
+ * inverts: a deep teal is unreadable on a dark ground, so dark mode takes the
+ * light end of the same hue and puts dark text on it. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1a1815;
+    --surface: #232019;
+    --surface-sunken: #14120f;
+    --surface-hover: #2b2720;
+
+    --rule: #3a342b;
+    --rule-strong: #564d40;
+
+    --ink: #ede8de;
+    --ink-muted: #a49b8a;
+
+    --accent: #5fbfb9;
+    --accent-hover: #7ed0ca;
+    --accent-contrast: #08272a;
+    --accent-wash: #12302f;
+
+    --tone-ok-text: #9fd4ac;
+    --tone-ok-background: #183324;
+    --tone-ok-rule: #2d5238;
+
+    --tone-warn-text: #e7c673;
+    --tone-warn-background: #352808;
+    --tone-warn-rule: #5b4718;
+
+    --tone-bad-text: #eda79e;
+    --tone-bad-background: #3b1b17;
+    --tone-bad-rule: #60302a;
+
+    --tone-neutral-text: #c2b9a7;
+    --tone-neutral-background: #2b2721;
+    --tone-neutral-rule: #453f35;
+
+    --focus: #5fbfb9;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Reset
+ *
+ * Only what this application needs. A 400-line reset for a page made of tables,
+ * forms and links is 380 lines of rules for elements that never appear.
+ * -------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* No font-size override: the browser's setting is the base and every size
+   * here is a rem multiple of it, so text scaling works. */
+  -webkit-text-size-adjust: 100%;
+  /* Removes the 300ms double-tap wait without disabling pinch zoom, which
+   * `touch-action: none` would. */
+  touch-action: manipulation;
+}
+
+body {
+  margin: 0;
+  /* dvh, not vh: on mobile Safari 100vh is taller than the visible viewport and
+   * pushes the footer under the browser's own chrome. */
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  color: var(--ink);
+  background-color: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+table,
+fieldset {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+/* --------------------------------------------------------------------------
+ * Layout
+ * -------------------------------------------------------------------------- */
+
+.container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  /* Gutters widen with the viewport rather than staying at a phone's 16px on a
+   * 27-inch display, where the content would sit hard against the edge. */
+  padding-inline: var(--space-4);
+}
+
+@media (min-width: 48em) {
+  .container {
+    padding-inline: var(--space-5);
+  }
+}
+
+@media (min-width: 75em) {
+  .container {
+    padding-inline: var(--space-6);
+  }
+}
+
+main {
+  /* Grows to fill a short page, so the footer sits at the bottom instead of
+   * floating under a nearly empty one. */
+  flex: 1 0 auto;
+  padding-block: var(--space-5) var(--space-7);
+}
+
+/* --------------------------------------------------------------------------
+ * Masthead
+ *
+ * A 2px accent rule across the top of the document, the wordmark, and the
+ * navigation. That rule is the whole of the identity: no logo, no mark, no
+ * gradient. It costs one line, it survives a monochrome printer, and it is the
+ * only place the accent appears at full strength on every page.
+ * -------------------------------------------------------------------------- */
+
+.masthead {
+  border-top: 2px solid var(--accent);
+  border-bottom: var(--border) solid var(--rule);
+  background-color: var(--surface);
+}
+
+.masthead-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  min-height: 56px;
+  padding-block: var(--space-2);
+}
+
+/* The wordmark is typeset rather than styled: two words in the interface's own
+ * medium weight with the conjunction dropped between them in small caps. It
+ * reads as the masthead of a document, which is what it is. */
+.wordmark {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.wordmark-conjunction {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.nav-list a {
+  display: inline-block;
+  padding-block: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  transition: color var(--transition), border-color var(--transition);
+}
+
+.nav-list a:hover {
+  color: var(--ink);
+}
+
+/* The current page is marked by an underline *and* a weight change, not by
+ * colour alone (WCAG 1.4.1). */
+.nav-list a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+.account-email {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  /* A long address must not push the sign-out button off a narrow screen. */
+  display: inline-block;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.nav-list form {
+  display: flex;
+}
+
+.site-footer {
+  border-top: var(--border) solid var(--rule);
+  padding-block: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+/* Kept off screen until focused rather than hidden: display:none would take it
+ * out of the tab order, which is the only place it is meant to exist. */
+.skip-link {
+  position: absolute;
+  top: 0;
+  left: -9999px;
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--surface);
+  color: var(--ink);
+  border: var(--border) solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.skip-link:focus {
+  left: var(--space-2);
+  top: var(--space-2);
+}
+
+/* --------------------------------------------------------------------------
+ * Text
+ * -------------------------------------------------------------------------- */
+
+h1 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  margin-block-end: var(--space-4);
+}
+
+h2 {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin-block: var(--space-6) var(--space-3);
+}
+
+/* Body copy keeps a readable measure on a wide screen. Tables and the summary
+ * strip are exempt — they are meant to use the width. */
+main > p,
+article > p,
+form > p {
+  max-width: 68ch;
+  margin-block-end: var(--space-4);
+}
+
+small {
+  font-size: var(--text-xs);
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color var(--transition);
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+/* --------------------------------------------------------------------------
+ * Focus
+ *
+ * A real outline rather than a box-shadow ring: box-shadow is discarded in
+ * forced-colors and Windows High Contrast mode, and an outline is not.
+ * -------------------------------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* --------------------------------------------------------------------------
+ * Buttons
+ *
+ * Four variants, spelled as the classes the markup already used: bare (the one
+ * primary action on a screen), `.secondary`, `.outline`, and `.danger`, with
+ * `.secondary.outline` and `.danger.outline` as the quiet form of each.
+ *
+ * `a[role="button"]` is included everywhere `button` is, because the Edit
+ * control is a link — it navigates, so middle-click and "open in new tab" keep
+ * working — that has to sit beside Delete as an equal.
+ * -------------------------------------------------------------------------- */
+
+button,
+a[role="button"],
+input[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-2) var(--space-4);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  border: var(--border) solid var(--accent);
+  border-radius: var(--radius);
+  background-color: var(--accent);
+  color: var(--accent-contrast);
+  transition: background-color var(--transition), border-color var(--transition),
+    color var(--transition);
+}
+
+button:hover,
+a[role="button"]:hover,
+input[type="submit"]:hover {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
+/* The press state changes colour only. Nothing here scales or translates: a
+ * control that moves under the pointer would shift the row it sits in, and a
+ * table of them would ripple. */
+button:active,
+a[role="button"]:active,
+input[type="submit"]:active {
+  background-color: var(--accent-hover);
+}
+
+button.secondary,
+a[role="button"].secondary {
+  background-color: var(--surface);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+button.secondary:hover,
+a[role="button"].secondary:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--ink-muted);
+  color: var(--ink);
+}
+
+button.outline,
+a[role="button"].outline {
+  background-color: transparent;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button.outline:hover,
+a[role="button"].outline:hover {
+  background-color: var(--accent-wash);
+  color: var(--accent);
+}
+
+button.secondary.outline,
+a[role="button"].secondary.outline {
+  background-color: transparent;
+  border-color: var(--rule-strong);
+  color: var(--ink-muted);
+}
+
+button.secondary.outline:hover,
+a[role="button"].secondary.outline:hover {
+  background-color: var(--surface-hover);
+  color: var(--ink);
+}
+
+button.danger,
+a[role="button"].danger {
+  background-color: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-contrast);
+}
+
+button.danger:hover,
+a[role="button"].danger:hover {
+  background-color: var(--danger-hover);
+  border-color: var(--danger-hover);
+  color: var(--danger-contrast);
+}
+
+/* The first click of the two-step delete. Outlined, because it is the step that
+ * only asks; the filled button is the one that acts. */
+button.danger.outline,
+a[role="button"].danger.outline {
+  background-color: transparent;
+  border-color: var(--tone-bad-rule);
+  color: var(--tone-bad-text);
+}
+
+button.danger.outline:hover,
+a[role="button"].danger.outline:hover {
+  background-color: var(--tone-bad-background);
+  border-color: var(--tone-bad-text);
+  color: var(--tone-bad-text);
+}
+
+/* Disabled controls keep their shape and lose their contrast, and the hover
+ * rules above are cancelled so they do not look live under the pointer. */
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+button:disabled:hover {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+button.secondary:disabled:hover {
+  background-color: var(--surface);
+  border-color: var(--rule-strong);
+}
+
+button.secondary.outline:disabled:hover {
+  background-color: transparent;
+  border-color: var(--rule-strong);
+  color: var(--ink-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * Busy state
+ *
+ * `aria-busy` is written from a Rust bool, so it is the string "true" or the
+ * string "false" and never absent. The selector has to match the value rather
+ * than the attribute, or every idle button would spin.
+ * -------------------------------------------------------------------------- */
+
+@keyframes oas-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.1em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: oas-spin 700ms linear infinite;
+  flex: none;
+}
+
+p[aria-busy="true"] {
+  display: flex;
+  align-items: center;
+  padding-block: var(--space-5);
+  color: var(--ink-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * Forms
+ * -------------------------------------------------------------------------- */
+
+label {
+  display: block;
+  margin-block-end: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+input {
+  display: block;
+  width: 100%;
+  margin-block-start: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  min-height: 36px;
+  font-family: inherit;
+  /* 16px on a touch screen is not a style choice: iOS Safari zooms the page
+   * when a field smaller than that takes focus, and the zoom does not come
+   * back. This is 15px, and the coarse-pointer block below raises it. */
+  font-size: var(--text-base);
+  font-weight: 400;
+  color: var(--ink);
+  background-color: var(--surface);
+  border: var(--border) solid var(--rule-strong);
+  border-radius: var(--radius);
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+input:hover {
+  border-color: var(--ink-muted);
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Amounts, quantities and dates are figures, so they are set as figures while
+ * they are being typed as well as once they are saved. */
+input[inputmode="numeric"],
+input[inputmode="decimal"],
+input[type="date"] {
+  font-family: var(--font-mono);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Rejected input carries a red border *and* the message below it. The border on
+ * its own would be colour as the only indicator. */
+input[aria-invalid="true"] {
+  border-color: var(--tone-bad-text);
+  background-color: var(--tone-bad-background);
+}
+
+.field-error {
+  display: block;
+  margin-block-start: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--tone-bad-text);
+}
+
+/* Two fields side by side above 48em, stacked below it. Used by the order
+ * header, the payment form, and the pair of auth cards.
+ *
+ * Capped, because none of the six fields it holds is long: an amount box the
+ * width of a 27-inch display invites the reader to expect something long enough
+ * to fill it, and a text field twice the length of any name in it looks like a
+ * mistake. */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 var(--space-4);
+  max-width: 46rem;
+}
+
+@media (min-width: 48em) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Actions on one row at their natural width, so "Delete" is not the same size
+ * as "Save". */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+
+/* --------------------------------------------------------------------------
+ * Tables
+ *
+ * The core of the interface. 36px rows, hairline horizontal rules, and no zebra
+ * striping: stripes are a crutch for tables whose rows are too tall to track
+ * across, and these are not.
+ * -------------------------------------------------------------------------- */
+
+/* Seven columns do not fit on a 375px screen at a readable size, and hiding
+ * columns would hide money. The table scrolls inside its own box instead, so
+ * the page itself never scrolls sideways. */
+.table-scroll {
+  overflow-x: auto;
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+  background-color: var(--surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+
+thead th {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  /* Wide tracking rather than uppercase. Setting headers in all caps loses the
+   * word shapes that make a header scannable, and "DUE NOW" is harder to tell
+   * from "DUE" than "Due now" is from "Due". */
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  background-color: var(--surface-sunken);
+  border-bottom: var(--border) solid var(--rule-strong);
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: var(--space-2) var(--space-3);
+  height: var(--row-height);
+  border-bottom: var(--border) solid var(--rule);
+  vertical-align: middle;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr {
+  transition: background-color var(--transition);
+}
+
+tbody tr:hover {
+  background-color: var(--surface-hover);
+}
+
+/* Numeric columns. A class rather than nth-child: the tables here have four,
+ * five and seven columns, and a positional selector that gets all three right
+ * today is wrong the moment a column moves. */
+.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+td.num {
+  font-family: var(--font-mono);
+}
+
+/* `.money` shrinks itself by 5% because it is normally set inside sans text. In
+ * a numeric cell the surrounding text is already mono, so the adjustment would
+ * apply twice and the amounts would come out smaller than the row they are in. */
+td.num .money {
+  font-size: 1em;
+}
+
+/* Dates are set in mono for the reason amounts are: an ISO date is a column of
+ * digits and should line up like one. */
+.date {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+/* The customer column takes the slack, so every other column is as narrow as
+ * its content — narrow enough to keep an ISO date on one line.
+ *
+ * The floor is what makes the box above scroll instead of squeezing. Given a
+ * 375px screen the browser would otherwise satisfy width:100% by breaking
+ * "Bellweather Signage" over three lines and keeping everything on screen; a
+ * minimum says no, the table is wider than the phone, scroll it. */
+.order-table td:first-child {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.order-table th:not(:first-child),
+.order-table td:not(:first-child) {
+  white-space: nowrap;
+}
+
+/* An overdue row is marked down its leading edge as well as by its badge. This
+ * is the only colour in the table that carries meaning, and the word "Overdue"
+ * two columns over says the same thing. */
+.order-table tbody tr[data-status="overdue"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--tone-bad-text);
+}
+
+/* The line-item editor's cells hold inputs, which bring their own padding and
+ * their own error messages. */
+.item-editor td {
+  padding: var(--space-1) var(--space-2);
+  vertical-align: top;
+}
+
+.item-editor input {
+  margin-block-start: 0;
+}
+
+/* The description takes the slack and the two figure fields stay the width of
+ * what goes in them. Selected by inputmode rather than by column position,
+ * because inputmode is what actually distinguishes them. */
+.item-editor {
+  /* Five columns of form controls. Below this the fields are too narrow to
+   * type an amount into, so the table scrolls in its box instead. */
+  min-width: 40rem;
+}
+
+.item-editor th:first-child,
+.item-editor td:first-child {
+  width: 100%;
+}
+
+.item-editor input[inputmode="numeric"] {
+  max-width: 7rem;
+}
+
+.item-editor input[inputmode="decimal"] {
+  max-width: 9rem;
+}
+
+/* "Add line item" and the running total on one line, at opposite ends: the
+ * control that grows the table and the figure that grows with it. */
+.editor-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+.editor-total p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.editor-total .money {
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+ * Money
+ *
+ * Plex Mono's figures are tabular by design; the property is set anyway because
+ * the fallback stack's are not. Slightly smaller than the surrounding sans,
+ * which a monospace at a matching size always looks larger than.
+ * -------------------------------------------------------------------------- */
+
+.money {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+.money-negative {
+  color: var(--tone-bad-text);
+}
+
+/* --------------------------------------------------------------------------
+ * Status badge
+ *
+ * Tone comes from `data-tone`, set by StatusBadge, so an unrecognised status
+ * falls through to neutral rather than rendering unstyled. The dot is
+ * decoration; the label beside it carries the meaning.
+ * -------------------------------------------------------------------------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.1em 0.55em;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  color: var(--tone-neutral-text);
+  background-color: var(--tone-neutral-background);
+  border: var(--border) solid var(--tone-neutral-rule);
+}
+
+.badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex: none;
+}
+
+.badge[data-tone="ok"] {
+  color: var(--tone-ok-text);
+  background-color: var(--tone-ok-background);
+  border-color: var(--tone-ok-rule);
+}
+
+.badge[data-tone="warn"] {
+  color: var(--tone-warn-text);
+  background-color: var(--tone-warn-background);
+  border-color: var(--tone-warn-rule);
+}
+
+.badge[data-tone="bad"] {
+  color: var(--tone-bad-text);
+  background-color: var(--tone-bad-background);
+  border-color: var(--tone-bad-rule);
+}
+
+/* --------------------------------------------------------------------------
+ * Dashboard summary
+ *
+ * One panel divided by rules, not four floating cards. Four cards give four
+ * figures equal weight; this gives the panel one emphasis — what is still owed
+ * — because that is the number somebody opens this page to find.
+ *
+ * The rules are the 1px grid gap showing the panel's background through, which
+ * means they appear between cells however the cells wrap and never leave a
+ * dangling edge at the end of a row.
+ * -------------------------------------------------------------------------- */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--border);
+  margin-block-end: var(--space-5);
+  background-color: var(--rule);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.summary-cell {
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--surface);
+}
+
+/* An <h2> for the document outline, not for its size: it is the figure below it
+ * that the eye should land on first. */
+.summary-cell h2 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.summary-figure {
+  margin-block-start: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-figure);
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.summary-figure .money {
+  font-size: 1em;
+}
+
+.summary-cell[data-emphasis="true"] {
+  background-color: var(--accent-wash);
+}
+
+.summary-cell[data-emphasis="true"] .summary-figure {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+ * Status filter
+ *
+ * Wraps rather than scrolls: a horizontally scrolling strip hides the options
+ * at the end from anyone who does not think to swipe it, and one of those
+ * options is "Overdue".
+ * -------------------------------------------------------------------------- */
+
+.status-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.filter-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: var(--space-1) var(--space-3);
+  min-height: 30px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  text-decoration: none;
+  background-color: var(--surface);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--transition), border-color var(--transition),
+    color var(--transition);
+}
+
+.filter-link:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+/* The selected filter is filled *and* carries aria-current, so the state is not
+ * held by colour alone. */
+.filter-link[aria-current="page"] {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 500;
+}
+
+.filter-count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: lining-nums tabular-nums;
+  opacity: 0.75;
+}
+
+/* --------------------------------------------------------------------------
+ * Cards and panels
+ * -------------------------------------------------------------------------- */
+
+article {
+  padding: var(--space-4);
+  background-color: var(--surface);
+  border: var(--border) solid var(--rule);
+  border-radius: var(--radius);
+  margin-block-end: var(--space-4);
+}
+
+article > header {
+  margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  background-color: var(--surface-sunken);
+  border-bottom: var(--border) solid var(--rule);
+}
+
+/* The "not signed in" panel. A sentence and a link do not need the width of a
+ * dashboard, and stretched across one they read as a system banner rather than
+ * as the page's content. */
+article[role="status"] {
+  max-width: 34rem;
+}
+
+/* Shown in place of a table with no rows. */
+.empty-state {
+  padding-block: var(--space-6);
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.empty-state p {
+  margin-block-end: var(--space-3);
+  max-width: none;
+}
+
+/* A statement about the record, not a failure: "this order has payments and can
+ * no longer be edited". Distinct from .error-panel, which reports an error. */
+.notice {
+  padding: var(--space-3) var(--space-4);
+  margin-block: var(--space-4);
+  max-width: 68ch;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  background-color: var(--surface-sunken);
+  border: var(--border) solid var(--rule);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+/* Rendered by the layout's error boundary, and by every failed load and action.
+ * Tinted, ruled down the leading edge, and always carrying its text — the red
+ * is the third signal, not the only one. */
+.error-panel {
+  color: var(--tone-bad-text);
+  background-color: var(--tone-bad-background);
+  border-color: var(--tone-bad-rule);
+  border-inline-start: 3px solid var(--tone-bad-text);
+}
+
+.error-panel > header {
+  background-color: transparent;
+  color: var(--tone-bad-text);
+  border-bottom-color: var(--tone-bad-rule);
+}
+
+.error-panel ul {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  list-style: disc;
+}
+
+/* --------------------------------------------------------------------------
+ * Order detail
+ * -------------------------------------------------------------------------- */
+
+/* Customer, due date and status on one line. The badge belongs in the heading
+ * block: it is a property of the record, and in a paragraph of its own it read
+ * as the page's first sentence.  */
+.record-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block-end: var(--space-3);
+  margin-block-end: var(--space-4);
+  border-bottom: var(--border) solid var(--rule);
+}
+
+.record-header h1 {
+  margin: 0;
+}
+
+.record-meta {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+/* The totals block: label and amount on dotted rules, the way an invoice sets
+ * them, so the eye can travel from a term to its figure across the gap. */
+/* No column gap: the dotted underlines of the term and its figure have to meet
+ * to read as one leader. The separation is padding inside the term instead. */
+.totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0;
+  margin-block: var(--space-4);
+  max-width: 26rem;
+  font-size: var(--text-sm);
+}
+
+.totals > dt,
+.totals > dd {
+  padding-block: var(--space-2);
+  border-bottom: var(--border) dotted var(--rule-strong);
+}
+
+.totals > dt {
+  padding-inline-end: var(--space-5);
+  color: var(--ink-muted);
+}
+
+.totals > dd {
+  margin: 0;
+  text-align: right;
+}
+
+.totals .money {
+  font-size: 1em;
+}
+
+/* The last pair is the answer the block exists to give, so it is ruled off with
+ * a solid line and set in the text colour while the terms above it are muted.
+ * The pair immediately above drops its dotted rule, or the solid one lands on
+ * top of it and the total looks double-underlined. */
+.totals > dt:nth-last-of-type(2),
+.totals > dd:nth-last-of-type(2) {
+  border-bottom: none;
+}
+
+.totals > dt:last-of-type,
+.totals > dd:last-of-type {
+  padding-block-start: var(--space-3);
+  font-weight: 600;
+  color: var(--ink);
+  border-top: 2px solid var(--rule-strong);
+  border-bottom: none;
+}
+
+/* Two short columns stretched across a wide page put the date and the amount at
+ * opposite ends of the screen, which is exactly the comparison this table
+ * exists to make easy. */
+.payment-history .table-scroll {
+  max-width: 26rem;
+}
+
+/* The reconciling total. Ruled off from the payments above it because it is a
+ * different kind of row — a sum of the table, not another entry in it. */
+.payment-history tfoot th,
+.payment-history tfoot td {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  background-color: var(--surface-sunken);
+  border-top: 2px solid var(--rule-strong);
+}
+
+.payment-history tfoot td {
+  text-align: right;
+}
+
+/* --------------------------------------------------------------------------
+ * Utilities
+ * -------------------------------------------------------------------------- */
+
+/* For screen readers only. Not display:none and not visibility:hidden — both
+ * remove the element from the accessibility tree, which is the one place this
+ * text is meant to exist. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * Touch, motion, contrast, print
+ * -------------------------------------------------------------------------- */
+
+/* The density above is right for a mouse and wrong for a thumb. On a coarse
+ * pointer the controls grow to the 44px minimum and the rows loosen with them;
+ * on a fine pointer they stay at 36px. This is the only place the two diverge. */
+@media (pointer: coarse) {
+  button,
+  a[role="button"],
+  input,
+  .filter-link {
+    min-height: 44px;
+  }
+
+  input {
+    font-size: 1rem;
+  }
+
+  tbody td {
+    height: 44px;
+  }
+
+  .nav-list a {
+    padding-block: var(--space-2);
+  }
+}
+
+/* Nothing here animates in order to communicate; the transitions exist so a
+ * state change is not a jump cut. Removing them costs nothing, which is why
+ * they can all go at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [aria-busy="true"]::before {
+    /* A static ring rather than a spinner: the element still reads as busy, it
+     * simply does not rotate. */
+    border-top-color: currentColor;
+    opacity: 0.5;
+  }
+}
+
+/* In forced-colors mode the system supplies the palette and everything above is
+ * discarded. The only job left is making sure the objects that were carrying
+ * meaning in colour still have edges. */
+@media (forced-colors: active) {
+  .badge,
+  .filter-link,
+  .summary-cell,
+  article {
+    border: 1px solid CanvasText;
+  }
+
+  .filter-link[aria-current="page"] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* An order is a document somebody prints and staples to something else. The
+ * chrome, the filters and the forms are not part of it. */
+@media print {
+  .masthead,
+  .site-footer,
+  .skip-link,
+  .status-filter,
+  .form-actions,
+  form {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 10pt;
+  }
+
+  main {
+    padding: 0;
+  }
+
+  .table-scroll,
+  article {
+    border: 1px solid #000;
+    overflow: visible;
+  }
+
+  thead th {
+    background: #fff;
+    color: #000;
+    border-bottom: 1px solid #000;
+  }
+}

@@ -1,0 +1,52 @@
+{% extends "pricing/base.html" %}
+{% load partials %}
+
+{% block content %}
+  {% partial home-content %}
+{% endblock %}
+
+{% partialdef home-content inline %}
+  <section class="hero compact-hero" aria-labelledby="page-heading">
+    <div class="hero-copy-block">
+      <p class="eyebrow">Pricing workspace / Documents</p>
+      <h1 id="page-heading">Your pricing documents</h1>
+      <p class="hero-copy">
+        Create drafts, calculate exact line-level totals, finalize snapshots, and report on approved work.
+      </p>
+    </div>
+    <div class="hero-action-block">
+      <span class="micro-label">Next action</span>
+      <a class="button" href="{% url 'document-create' %}">Create document <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+
+  <section aria-labelledby="workspace-heading">
+    <div class="section-heading">
+      <p class="eyebrow">Document register</p>
+      <h2 id="workspace-heading">Recent work <span class="count-badge">{{ documents|length }}</span></h2>
+    </div>
+    {% if documents %}
+      <div class="table-scroll editor-card">
+        <table class="document-table">
+          <thead><tr><th>Title</th><th>Customer</th><th>Issue date</th><th>Status</th><th>Total</th></tr></thead>
+          <tbody>
+            {% for document in documents %}
+              <tr>
+                <th scope="row"><a href="{% url 'document-detail' document.id %}">{{ document.title }}</a></th>
+                <td data-label="Customer">{{ document.customer_name }}</td>
+                <td data-label="Issue date">{{ document.issue_date }}</td>
+                <td data-label="Status"><span class="status-badge status-{{ document.status }}">{{ document.get_status_display }}</span></td>
+                <td data-label="Total" class="numeric-cell total-cell">{{ document.grand_total_display }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <aside class="notice">
+        <div><p class="eyebrow">Nothing here yet</p><h2>Create your first draft.</h2></div>
+        <p>Add priced lines, discounts, and taxes; the server keeps every total exact.</p>
+      </aside>
+    {% endif %}
+  </section>
+{% endpartialdef %}

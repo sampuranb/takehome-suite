@@ -1,0 +1,154 @@
+{% extends "pricing/base.html" %}
+{% load partials %}
+
+{% block content %}
+  {% partial document-content %}
+{% endblock %}
+
+{% partialdef document-content inline %}
+  <section class="document-page{% if print_mode %} print-document{% endif %}" aria-labelledby="document-heading">
+    {% if document %}
+      <div class="section-heading document-heading">
+        <div>
+          <p class="eyebrow"><a href="{% url 'home' %}">Documents</a> / {{ document.get_status_display }}</p>
+          <h1 id="document-heading">{{ document.title }}</h1>
+          <p class="document-meta"><strong>{{ document.customer_name }}</strong><span>{{ document.issue_date }}</span></p>
+        </div>
+        {% if not print_mode %}<div class="document-heading-actions"><span class="status-badge status-{{ document.status }}">{{ document.get_status_display }}</span><a class="button button-secondary" href="{% url 'home' %}">Back to documents</a></div>{% endif %}
+      </div>
+
+      {% if document.status == "draft" and not print_mode %}
+        <section class="editor-card" aria-labelledby="details-heading">
+          <div class="card-heading"><div><span class="panel-index">Document setup</span><h2 id="details-heading">Document details</h2></div><p>Keep customer and issue information current while this document is a draft.</p></div>
+          <form method="post" action="{% url 'document-update' document.id %}">
+            {% csrf_token %}
+            {% if document_form.non_field_errors %}<div class="error-summary" role="alert">{{ document_form.non_field_errors }}</div>{% endif %}
+            <div class="form-grid">
+              {% for field in document_form %}
+                <div class="form-field field-{{ field.name }}{% if field.errors %} has-error{% endif %}">
+                  <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                  {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                </div>
+              {% endfor %}
+            </div>
+            <div class="form-actions"><button type="submit">Save details</button><span class="save-note">Draft changes remain editable</span></div>
+          </form>
+        </section>
+      {% else %}
+        <aside class="notice locked-notice{% if print_mode %} no-print{% endif %}" role="status">
+          <div><p class="eyebrow">Finalized</p><h2>Snapshots are locked.</h2></div>
+          <p>This document is read-only and its stored totals will not change.</p>
+          {% if not print_mode %}<form method="post" action="{% url 'document-duplicate' document.id %}">
+            {% csrf_token %}<button type="submit" class="button-secondary">Duplicate as draft</button>
+          </form>{% endif %}
+        </aside>
+      {% endif %}
+
+      <section class="editor-card" aria-labelledby="lines-heading">
+          <div class="section-heading ledger-heading">
+          <div>
+            <p class="eyebrow">Line items</p>
+            <h2 id="lines-heading">Calculated per line</h2>
+          </div>
+          <span class="ledger-rule">Amounts</span>
+        </div>
+
+        <div class="table-scroll" tabindex="0" aria-label="Line items table, horizontally scrollable on small screens">
+          <table class="line-table">
+            <thead>
+              <tr><th>Description</th><th>Qty</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Total</th><th><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              {% for line in document.lines.all %}
+                <tr>
+                  <th scope="row">{{ line.description }}</th>
+                  <td data-label="Qty" class="numeric-cell">{{ line.quantity }}</td>
+                  <td data-label="Subtotal" class="numeric-cell">{{ line.subtotal_display }}</td>
+                  <td data-label="Discount" class="numeric-cell discount-cell">{{ line.discount_display }}</td>
+                  <td data-label="Tax" class="numeric-cell">{{ line.tax_display }}</td>
+                  <td data-label="Total" class="numeric-cell total-cell">{{ line.line_total_display }}</td>
+                  <td class="row-actions">
+                    {% if document.status == "draft" and not print_mode %}
+                      <a href="{% url 'line-edit' document.id line.id %}">Edit</a>
+                      <form method="post" action="{% url 'line-remove' document.id line.id %}">
+                        {% csrf_token %}<button type="submit" class="text-button">Remove</button>
+                      </form>
+                    {% elif not print_mode %}<span>Locked</span>{% endif %}
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="7">No lines yet. Add the first line below.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <dl class="totals-grid" aria-label="Document totals">
+          <div><span class="metric-index">01</span><dt>Subtotal</dt><dd>{{ document.subtotal_display }}</dd></div>
+          <div><span class="metric-index">02</span><dt>Discount</dt><dd class="discount-value">−{{ document.total_discount_display }}</dd></div>
+          <div><span class="metric-index">03</span><dt>Tax</dt><dd>{{ document.total_tax_display }}</dd></div>
+          <div class="metric-primary"><span class="metric-index">04</span><dt>Grand total</dt><dd>{{ document.grand_total_display }}</dd></div>
+        </dl>
+      </section>
+
+      {% if document.status == "draft" and not print_mode %}<section class="editor-card" aria-labelledby="line-form-heading">
+        <div class="card-heading"><div><span class="panel-index">Line editor</span><h2 id="line-form-heading">{% if editing_line_id %}Edit line{% else %}Add a line{% endif %}</h2></div><p>Enter money as decimal amounts. Discounts apply before tax.</p></div>
+        <form
+          method="post"
+          action="{% if editing_line_id %}{% url 'line-edit' document.id editing_line_id %}{% else %}{% url 'line-add' document.id %}{% endif %}"
+          hx-post="{% if editing_line_id %}{% url 'line-edit' document.id editing_line_id %}{% else %}{% url 'line-add' document.id %}{% endif %}"
+          hx-target="#main-content"
+        >
+          {% csrf_token %}
+          {% if line_form.non_field_errors %}<div class="error-summary" role="alert">{{ line_form.non_field_errors }}</div>{% endif %}
+          <div class="form-grid">
+            {% for field in line_form %}
+              <div class="form-field field-{{ field.name }}{% if field.errors %} has-error{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="form-actions"><button type="submit">{% if editing_line_id %}Save line{% else %}Add line{% endif %}</button>
+          {% if editing_line_id %}<a class="button button-secondary" href="{% url 'document-detail' document.id %}">Cancel</a>{% endif %}</div>
+        </form>
+      </section>
+
+      {% if document.lines.exists %}
+        <form method="post" action="{% url 'document-finalize' document.id %}" class="finalize-zone">
+          {% csrf_token %}<div><span class="panel-index">Ready to issue?</span><p>Finalizing locks all details and line items permanently.</p></div><button type="submit">Finalize document</button>
+        </form>
+      {% else %}
+        <p class="status-line">Add at least one line before finalizing.</p>
+      {% endif %}
+      <form method="post" action="{% url 'document-delete' document.id %}" class="danger-zone">
+        {% csrf_token %}<div><strong>Delete this draft</strong><span>This action cannot be undone.</span></div><button type="submit" class="danger-button">Delete draft</button>
+      </form>{% endif %}
+      {% if not print_mode %}<p class="print-action"><a class="button button-secondary" href="{% url 'document-detail' document.id %}?print=1">Printable view <span aria-hidden="true">↗</span></a></p>{% endif %}
+    {% else %}
+      <div class="section-heading create-heading">
+        <div>
+          <p class="eyebrow"><a href="{% url 'home' %}">Documents</a> / New draft</p>
+          <h1 id="document-heading">Create a pricing document</h1>
+          <p class="section-copy">Start with the essentials. You can add line items and refine totals next.</p>
+        </div>
+      </div>
+      <section class="editor-card create-card">
+        <div class="card-heading"><div><span class="panel-index">Step 01</span><h2>Document details</h2></div><p>All fields can be edited until the document is finalized.</p></div>
+        <form method="post" action="{% url 'document-create' %}">
+          {% csrf_token %}
+          {% if document_form.non_field_errors %}<div class="error-summary" role="alert">{{ document_form.non_field_errors }}</div>{% endif %}
+          <div class="form-grid">
+            {% for field in document_form %}
+              <div class="form-field field-{{ field.name }}{% if field.errors %} has-error{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="form-actions"><button type="submit">Create draft</button><a class="button button-secondary" href="{% url 'home' %}">Cancel</a></div>
+        </form>
+      </section>
+    {% endif %}
+  </section>
+{% endpartialdef %}

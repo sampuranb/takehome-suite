@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-planactual}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-planactual}
+      POSTGRES_DB: ${POSTGRES_DB:-planactual}
+    ports:
+      - "${POSTGRES_PORT:-5436}:5432"
+    volumes:
+      - plan_actual_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-planactual} -d ${POSTGRES_DB:-planactual}"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      target: build
+    command: npm run db:migrate
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-planactual}:${POSTGRES_PASSWORD:-planactual}@postgres:5432/${POSTGRES_DB:-planactual}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runtime
+      args:
+        VITE_AUTH_SERVER_URL: ${VITE_AUTH_SERVER_URL:-http://localhost:3005}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-planactual}:${POSTGRES_PASSWORD:-planactual}@postgres:5432/${POSTGRES_DB:-planactual}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://host.docker.internal:3005}
+      HOST: 0.0.0.0
+      PORT: 3000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_PORT:-5175}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  plan_actual_postgres_data:

@@ -1,0 +1,57 @@
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    profiles: [proxy]
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+      AUTH_HOST: ${AUTH_HOST:?Set AUTH_HOST in .env}
+      ORDERS_HOST: ${ORDERS_HOST:?Set ORDERS_HOST in .env}
+      TRACKER_HOST: ${TRACKER_HOST:?Set TRACKER_HOST in .env}
+      PRICING_HOST: ${PRICING_HOST:?Set PRICING_HOST in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+
+  auth:
+    environment:
+      BETTER_AUTH_URL: https://${AUTH_HOST}
+      TRUSTED_ORIGINS: https://${AUTH_HOST},https://${ORDERS_HOST},https://${TRACKER_HOST},https://${PRICING_HOST}
+
+  tracker-migrate:
+    build:
+      args:
+        VITE_AUTH_SERVER_URL: https://${TRACKER_HOST}
+
+  tracker:
+    build:
+      args:
+        VITE_AUTH_SERVER_URL: https://${TRACKER_HOST}
+
+  pricing-migrate:
+    environment: &pricing-production-environment
+      DATABASE_URL: postgresql://pricing:${PRICING_DB_PASSWORD}@pricing-db:5432/pricing
+      BETTER_AUTH_URL: http://auth:3005
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_ALLOWED_HOSTS: ${PRICING_HOST}
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${PRICING_HOST}
+      DJANGO_DEBUG: "false"
+      DJANGO_CSRF_COOKIE_SECURE: "true"
+      DJANGO_SECURE_SSL_REDIRECT: "true"
+      DJANGO_SECURE_HSTS_SECONDS: "31536000"
+      DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: "false"
+      DJANGO_SECURE_HSTS_PRELOAD: "false"
+      DJANGO_TRUST_PROXY_HEADERS: "true"
+
+  pricing:
+    environment: *pricing-production-environment
+
+volumes:
+  caddy-data:
+  caddy-config:

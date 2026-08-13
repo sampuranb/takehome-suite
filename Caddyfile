@@ -1,0 +1,40 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+{$AUTH_HOST} {
+	import security_headers
+	reverse_proxy auth:3005
+}
+
+{$ORDERS_HOST} {
+	import security_headers
+	reverse_proxy orders:8080
+}
+
+{$TRACKER_HOST} {
+	import security_headers
+
+	handle /api/auth/* {
+		reverse_proxy auth:3005
+	}
+
+	handle {
+		reverse_proxy tracker:3000
+	}
+}
+
+{$PRICING_HOST} {
+	import security_headers
+	reverse_proxy pricing:8000
+}

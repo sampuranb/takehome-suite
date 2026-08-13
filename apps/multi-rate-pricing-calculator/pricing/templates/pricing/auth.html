@@ -1,0 +1,102 @@
+{% extends "pricing/base.html" %}
+
+{% block content %}
+  <section class="auth-shell" aria-labelledby="auth-heading">
+    {% if service_unavailable %}
+      <div class="auth-panel">
+        <p class="eyebrow">Service unavailable</p>
+        <h1 id="auth-heading">Authentication is temporarily offline.</h1>
+        <p>We could not verify your session. Please try again shortly.</p>
+      </div>
+    {% else %}
+      <div class="auth-intro">
+        <p class="eyebrow">Private by design</p>
+        <h1 id="auth-heading">
+          {% if auth_mode == "sign-up" %}Create your account.{% else %}Welcome back.{% endif %}
+        </h1>
+        <p>
+          Your pricing documents are private to your account. Authentication is handled by
+          the shared identity service; this application never stores your password.
+        </p>
+        <div class="auth-proof" aria-label="Workspace guarantees">
+          <div><span>01</span><strong>Exact arithmetic</strong><small>No floating-point surprises</small></div>
+          <div><span>02</span><strong>Private documents</strong><small>Strict owner isolation</small></div>
+          <div><span>03</span><strong>Locked snapshots</strong><small>Finalized totals stay fixed</small></div>
+        </div>
+      </div>
+
+      <div class="auth-panel">
+        <div class="auth-panel-heading">
+          <span class="panel-index">Account access</span>
+          <p>{% if auth_mode == "sign-up" %}Start a private pricing workspace.{% else %}Continue to your pricing ledger.{% endif %}</p>
+        </div>
+        <div class="auth-switch" aria-label="Authentication mode">
+          <a
+            href="{% url 'auth' %}?next={{ next_url|urlencode }}"
+            {% if auth_mode == "sign-in" %}aria-current="page"{% endif %}
+          >Sign in</a>
+          <a
+            href="{% url 'auth' %}?mode=sign-up&amp;next={{ next_url|urlencode }}"
+            {% if auth_mode == "sign-up" %}aria-current="page"{% endif %}
+          >Create account</a>
+        </div>
+
+        {% if auth_error %}
+          <div class="error-summary" role="alert">
+            <strong>We could not continue.</strong>
+            <p>{{ auth_error }}</p>
+          </div>
+        {% endif %}
+
+        <form
+          method="post"
+          action="{% if auth_mode == 'sign-up' %}{% url 'sign-up' %}{% else %}{% url 'sign-in' %}{% endif %}"
+        >
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next_url }}">
+
+          {% if auth_mode == "sign-up" %}<div class="form-field">
+            <label for="name">Name</label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              value="{{ values.name|default:'' }}"
+              maxlength="100"
+              autocomplete="name"
+              required
+            >
+          </div>{% endif %}
+
+          <div class="form-field"><label for="email">Email</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            value="{{ values.email|default:'' }}"
+            maxlength="254"
+            autocomplete="email"
+            inputmode="email"
+            required
+          ></div>
+
+          <div class="form-field"><label for="password">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            minlength="8"
+            maxlength="128"
+            autocomplete="{% if auth_mode == 'sign-up' %}new-password{% else %}current-password{% endif %}"
+            required
+          >
+          {% if auth_mode == "sign-up" %}<small class="field-hint">Use 8–128 characters.</small>{% endif %}</div>
+
+          <button type="submit" class="auth-submit">
+            {% if auth_mode == "sign-up" %}Create account{% else %}Sign in{% endif %}
+          </button>
+        </form>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

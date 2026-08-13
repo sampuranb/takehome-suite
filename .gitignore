@@ -1,0 +1,19 @@
+.env
+.env.*.local
+backups/
+*.dump
+*.log
+.DS_Store
+
+# Nested application build/dependency output
+**/node_modules/
+**/dist/
+**/build/
+**/target/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/staticfiles/
+**/test-results/
+**/playwright-report/

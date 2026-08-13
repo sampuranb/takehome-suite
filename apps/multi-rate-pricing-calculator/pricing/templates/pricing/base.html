@@ -1,0 +1,99 @@
+{% load django_htmx static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="description" content="Create pricing documents with exact discounts, taxes, and totals.">
+    <title>{% if page_title %}{{ page_title }} · {% endif %}Multi-Rate Pricing Calculator</title>
+    <link rel="stylesheet" href="{% static 'pricing/app.css' %}">
+    {% htmx_script %}
+  </head>
+  <body hx-headers='{"x-csrftoken": "{{ csrf_token }}"}' hx-indicator="#request-progress">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div id="request-progress" class="request-progress htmx-indicator" role="status">
+      <span class="visually-hidden">Updating page</span>
+    </div>
+
+    <header class="site-header">
+      <div class="shell header-layout">
+        <a
+          class="brand"
+          href="{% url 'home' %}"
+          hx-get="{% url 'home' %}"
+          hx-target="#main-content"
+          hx-push-url="true"
+        >
+          <span class="brand-mark" aria-hidden="true"><span>M</span><span>R</span></span>
+          <span class="brand-copy"><strong>Multi-Rate</strong><small>Pricing ledger</small></span>
+        </a>
+
+        {% if request.auth_user %}
+          <nav class="primary-navigation" aria-label="Primary navigation">
+            <a href="{% url 'home' %}" {% if active_navigation == "home" %}aria-current="page"{% endif %}>Documents</a>
+            <a href="{% url 'document-create' %}" {% if active_navigation == "documents" and not document %}aria-current="page"{% endif %}>New document</a>
+            <a href="{% url 'report' %}" {% if active_navigation == "reports" %}aria-current="page"{% endif %}>Reports</a>
+            <a href="/api/docs">API docs</a>
+            <form method="post" action="{% url 'sign-out' %}" class="nav-form">
+              {% csrf_token %}<button type="submit" class="text-button nav-sign-out">Sign out</button>
+            </form>
+          </nav>
+        {% endif %}
+      </div>
+    </header>
+
+    {% if messages %}
+      <aside class="shell message-stack" aria-label="Notifications">
+        {% for message in messages %}
+          <div
+            class="message{% if message.tags %} message-{{ message.tags }}{% endif %}"
+            {% if "error" in message.tags %}role="alert"{% else %}role="status"{% endif %}
+          >
+            {{ message }}
+          </div>
+        {% endfor %}
+      </aside>
+    {% endif %}
+
+    <main id="main-content" class="shell page-content" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-layout">
+        <span><strong>Multi-Rate</strong> · exact pricing workspace</span>
+        <span>Integer cents · deterministic rounding · immutable snapshots</span>
+      </div>
+    </footer>
+    <script>
+      const syncDiscountFields = (root = document) => {
+        root.querySelectorAll("select[name='discount_kind']").forEach((select) => {
+          const form = select.closest("form");
+          const fixed = form?.querySelector(".field-fixed_discount");
+          const percent = form?.querySelector(".field-discount_percent");
+          const setFieldState = (field, visible) => {
+            if (!field) return;
+            field.hidden = !visible;
+            const input = field.querySelector("input, select");
+            if (input) input.disabled = !visible;
+          };
+          setFieldState(fixed, select.value === "fixed");
+          setFieldState(percent, select.value === "percent");
+        });
+      };
+
+      document.body.addEventListener("htmx:beforeSwap", (event) => {
+        if (event.detail.xhr.status === 400 || event.detail.xhr.status === 422) {
+          event.detail.shouldSwap = true;
+          event.detail.isError = false;
+        }
+      });
+      document.body.addEventListener("change", (event) => {
+        if (event.target.matches("select[name='discount_kind']")) syncDiscountFields(event.target.form);
+      });
+      document.body.addEventListener("htmx:afterSwap", (event) => syncDiscountFields(event.detail.target));
+      syncDiscountFields();
+    </script>
+  </body>
+</html>

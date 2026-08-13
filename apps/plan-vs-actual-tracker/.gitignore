@@ -1,0 +1,15 @@
+node_modules/
+build/
+test-results/
+playwright-report/
+.react-router/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Internal implementation working documents
+IMPLEMENTATION*.md
+design-system/
+*research*

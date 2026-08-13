@@ -1,0 +1,212 @@
+name: ${COMPOSE_PROJECT_NAME:-takehome-suite}
+
+x-pricing-environment: &pricing-environment
+  DATABASE_URL: postgresql://pricing:${PRICING_DB_PASSWORD:?Run setup.sh or setup.ps1 first}@pricing-db:5432/pricing
+  BETTER_AUTH_URL: http://auth:3005
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run setup.sh or setup.ps1 first}
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+  DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:${PRICING_PORT:-8000}
+  DJANGO_DEBUG: "false"
+  DJANGO_CSRF_COOKIE_SECURE: "false"
+  DJANGO_SECURE_SSL_REDIRECT: "false"
+  DJANGO_SECURE_HSTS_SECONDS: "0"
+  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: "false"
+  DJANGO_SECURE_HSTS_PRELOAD: "false"
+  DJANGO_TRUST_PROXY_HEADERS: "false"
+
+services:
+  auth-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Run setup.sh or setup.ps1 first}
+      POSTGRES_DB: auth
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    networks: [auth-db]
+
+  auth:
+    build:
+      context: ./services/shared-auth
+    restart: unless-stopped
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    environment:
+      PORT: 3005
+      DATABASE_URL: postgresql://auth:${AUTH_DB_PASSWORD}@auth-db:5432/auth
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Run setup.sh or setup.ps1 first}
+      BETTER_AUTH_URL: http://localhost:${AUTH_PORT:-3005}
+      TRUSTED_ORIGINS: http://localhost:${AUTH_PORT:-3005},http://localhost:${ORDERS_PORT:-5174},http://localhost:${TRACKER_PORT:-5175},http://localhost:${PRICING_PORT:-8000}
+    ports:
+      - "127.0.0.1:${AUTH_PORT:-3005}:3005"
+    networks: [edge, auth-db, shared-auth]
+
+  orders-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: ${ORDERS_DB_PASSWORD:?Run setup.sh or setup.ps1 first}
+      POSTGRES_DB: orders
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    networks: [orders-db]
+
+  orders:
+    build:
+      context: ./apps/orders-and-settlements
+    restart: unless-stopped
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://orders:${ORDERS_DB_PASSWORD}@orders-db:5432/orders
+      BETTER_AUTH_URL: http://auth:3005
+      RUST_LOG: info,orders_and_settlements=info,tower_http=info
+    ports:
+      - "127.0.0.1:${ORDERS_PORT:-5174}:8080"
+    networks: [edge, orders-db, shared-auth]
+
+  tracker-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: ${TRACKER_DB_PASSWORD:?Run setup.sh or setup.ps1 first}
+      POSTGRES_DB: tracker
+    volumes:
+      - tracker-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d tracker"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    networks: [tracker-db]
+
+  tracker-migrate:
+    build:
+      context: ./apps/plan-vs-actual-tracker
+      target: build
+      args:
+        VITE_AUTH_SERVER_URL: http://localhost:${AUTH_PORT:-3005}
+    command: npm run db:migrate
+    environment:
+      DATABASE_URL: postgresql://tracker:${TRACKER_DB_PASSWORD}@tracker-db:5432/tracker
+    depends_on:
+      tracker-db:
+        condition: service_healthy
+    restart: "no"
+    networks: [tracker-db]
+
+  tracker:
+    build:
+      context: ./apps/plan-vs-actual-tracker
+      target: runtime
+      args:
+        VITE_AUTH_SERVER_URL: http://localhost:${AUTH_PORT:-3005}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://tracker:${TRACKER_DB_PASSWORD}@tracker-db:5432/tracker
+      BETTER_AUTH_URL: http://auth:3005
+      HOST: 0.0.0.0
+      PORT: 3000
+    depends_on:
+      tracker-migrate:
+        condition: service_completed_successfully
+      auth:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${TRACKER_PORT:-5175}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks: [edge, tracker-db, shared-auth]
+
+  pricing-db:
+    image: postgres:17.10-alpine3.23
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pricing
+      POSTGRES_PASSWORD: ${PRICING_DB_PASSWORD:?Run setup.sh or setup.ps1 first}
+      POSTGRES_DB: pricing
+    volumes:
+      - pricing-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pricing -d pricing"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    networks: [pricing-db]
+
+  pricing-migrate:
+    build:
+      context: ./apps/multi-rate-pricing-calculator
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    environment: *pricing-environment
+    depends_on:
+      pricing-db:
+        condition: service_healthy
+    restart: "no"
+    networks: [pricing-db, shared-auth]
+
+  pricing:
+    build:
+      context: ./apps/multi-rate-pricing-calculator
+    restart: unless-stopped
+    environment: *pricing-environment
+    depends_on:
+      pricing-migrate:
+        condition: service_completed_successfully
+      auth:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PRICING_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks: [edge, pricing-db, shared-auth]
+
+networks:
+  edge:
+  shared-auth:
+    internal: true
+  auth-db:
+    internal: true
+  orders-db:
+    internal: true
+  tracker-db:
+    internal: true
+  pricing-db:
+    internal: true
+
+volumes:
+  auth-data:
+  orders-data:
+  tracker-data:
+  pricing-data:
